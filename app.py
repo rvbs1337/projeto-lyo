@@ -44,7 +44,7 @@ def transcribe_translate():
 
     try:
         # Transcrição com Whisper
-        whisper_result = whisper_model.transcribe(audio_path, language="en")
+        whisper_result = whisper_model.transcribe(audio_path)
         transcribed_text = whisper_result["text"].strip()
 
         if not transcribed_text:
@@ -60,7 +60,11 @@ def transcribe_translate():
         if not translated_text:
             return jsonify({"error": "Falha na tradução"}), 500
 
-        return jsonify({"translated_text": translated_text})
+        return jsonify({
+            "transcribed_text": transcribed_text,
+            "translated_text": translated_text
+        })
+
 
     except Exception as e:
         return jsonify({"error": f"Ocorreu um erro: {e}"}), 500
@@ -132,6 +136,39 @@ def generate_tts():
         if 'tts_path' in locals() and os.path.exists(tts_path):
             try:
                 os.unlink(tts_path)
+            except:
+                pass
+
+@app.route('/transcribe-only', methods=['POST'])
+def transcribe_only():
+    if 'audio' not in request.files:
+        return jsonify({"error": "Nenhum arquivo de áudio enviado."}), 400
+
+    audio_file = request.files['audio']
+
+    # Criar arquivo temporário e fechar para evitar bloqueio no Windows
+    tmp_audio = tempfile.NamedTemporaryFile(delete=False, suffix=".mp3")
+    audio_path = tmp_audio.name
+    audio_file.save(audio_path)
+    tmp_audio.close()
+
+    try:
+        # Transcrição com Whisper
+        whisper_result = whisper_model.transcribe(audio_path)
+        transcribed_text = whisper_result["text"].strip()
+
+        if not transcribed_text:
+            return jsonify({"error": "Falha na transcrição"}), 500
+
+        return jsonify({"transcribed_text": transcribed_text})
+
+    except Exception as e:
+        return jsonify({"error": f"Ocorreu um erro: {e}"}), 500
+
+    finally:
+        if os.path.exists(audio_path):
+            try:
+                os.unlink(audio_path)
             except:
                 pass
 
