@@ -117,12 +117,18 @@ video, audio {
   </select>
 
   <button id="processBtn">Transcrever e Traduzir</button>
+  <button id="transcribeBtn">Apenas Transcrever</button>
+
   <div id="status"></div>
   <div class="loader" id="loader">
     <div class="bounce1"></div>
     <div class="bounce2"></div>
     <div class="bounce3"></div>
   </div>
+
+  <h3>Transcrição Original:</h3>
+  <textarea id="transcribedText" readonly></textarea>
+  <br>
 
   <h3>Tradução para Revisão:</h3>
   <textarea id="translatedText"></textarea>
@@ -162,12 +168,18 @@ processBtn.addEventListener("click", async () => {
   formData.append("ip_language", language);
   formData.append("api_key", apiKey);
 
+  processBtn.disabled = true;
+  loader.style.display = 'block';
+  status.textContent = "Processando... isso pode levar alguns segundos.";
+
   try {
     const res = await fetch("/transcribe-translate", { method: "POST", body: formData });
     if (!res.ok) throw new Error((await res.json()).error || res.status);
     const data = await res.json();
-    translatedText.value = data.translated_text;
-    status.textContent = "Tradução pronta! Revise e clique em 'Gerar Áudio TTS'.";
+
+    document.getElementById("transcribedText").value = data.transcribed_text || "";
+    translatedText.value = data.translated_text || "";
+    status.textContent = "Transcrição e tradução prontas! Revise e clique em 'Gerar Áudio TTS'.";
   } catch (err) {
     console.error(err);
     status.textContent = `Erro: ${err.message}`;
@@ -209,6 +221,32 @@ ttsBtn.addEventListener("click", async () => {
     loader.style.display = 'none';
   }
 });
+
+const transcribeBtn = document.getElementById("transcribeBtn");
+
+transcribeBtn.addEventListener("click", async () => {
+  const file = audioInput.files[0];
+  if (!file) return alert("Selecione um arquivo de áudio primeiro.");
+
+  loader.style.display = 'block';
+  status.textContent = "Transcrevendo...";
+
+  const formData = new FormData();
+  formData.append("audio", file);
+
+  try {
+    const res = await fetch("/transcribe-only", { method: "POST", body: formData });
+    if (!res.ok) throw new Error((await res.json()).error || res.status);
+    const data = await res.json();
+    document.getElementById("transcribedText").value = data.transcribed_text || "";
+    status.textContent = "Transcrição concluída!";
+  } catch (err) {
+    status.textContent = `Erro: ${err.message}`;
+  } finally {
+    loader.style.display = 'none';
+  }
+});
+
 </script>
 </body>
 </html>
